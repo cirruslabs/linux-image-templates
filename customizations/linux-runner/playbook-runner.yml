@@ -3,6 +3,26 @@
   become: true
   vars:
     docker_mtu: 1400
+    # signed-by keyrings of the third-party APT repositories below
+    apt_repository_keys:
+      - name: mono
+        fingerprint: 3FA7E0328081BFF6A14DA29AA6A19B38D3D831EF
+        url: "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x3FA7E0328081BFF6A14DA29AA6A19B38D3D831EF"
+      - name: nodesource
+        fingerprint: 6F71F525282841EEDAF851B42F59B5F99B1BE0B4
+        url: "https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key"
+      - name: docker
+        fingerprint: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+        url: "https://download.docker.com/linux/ubuntu/gpg"
+      - name: hashicorp
+        fingerprint: D55C0D1AC78A8D8126CB631CFC9CA96ACA026560
+        url: "https://apt.releases.hashicorp.com/gpg"
+      - name: microsoft
+        fingerprint: BC528686B50D79E339D3721CEB3E94ADBE1229CF
+        url: "https://packages.microsoft.com/keys/microsoft.asc"
+      - name: github-cli
+        fingerprint: 7F38BBB59D064DBCB3D84D725612B36462313325
+        url: "https://cli.github.com/packages/githubcli-archive-keyring.gpg"
   tasks:
     - name: update APT cache
       apt:
@@ -109,16 +129,39 @@
           - ca-certificates
         install_recommends: false
 
-    - name: install GnuPG (required by the apt_key module)
+    - name: install GnuPG (to check and convert the repository keys)
       apt:
         name: gpg
         install_recommends: false
 
-    - name: add Mono key
-      apt_key:
-        id: 3FA7E0328081BFF6A14DA29AA6A19B38D3D831EF
-        keyserver: "hkp://keyserver.ubuntu.com:80"
-        keyring: /etc/apt/trusted.gpg.d/mono.gpg
+    # APT 3 (Ubuntu 26.04) no longer ships apt-key, which the apt_key module
+    # needs. Download each key, check that it carries the expected
+    # fingerprint and store it as a binary keyring at the path that the
+    # repository's signed-by option names. gpg-agent is not installed, so
+    # only commands that do without it (--show-keys, --dearmor).
+    - name: download repository keys
+      get_url:
+        url: "{{ item.url }}"
+        dest: "/tmp/{{ item.name }}.key"
+      loop: "{{ apt_repository_keys }}"
+
+    - name: add repository keys
+      shell:
+        cmd: |
+          set -euo pipefail
+          key="/tmp/{{ item.name }}.key"
+          keyring="/etc/apt/trusted.gpg.d/{{ item.name }}.gpg"
+          export GNUPGHOME="$(mktemp -d)"
+          trap 'rm -rf "$GNUPGHOME" "$key"' EXIT
+          gpg --batch --show-keys --with-colons "$key" | grep -x "fpr:::::::::{{ item.fingerprint }}:" >/dev/null
+          if grep -q -- "-----BEGIN PGP PUBLIC KEY BLOCK-----" "$key"; then
+            gpg --batch --yes --dearmor --output "$keyring" "$key"
+          else
+            cp "$key" "$keyring"
+          fi
+          chmod 0644 "$keyring"
+        executable: /bin/bash
+      loop: "{{ apt_repository_keys }}"
 
     - name: add Mono repository
       apt_repository:
@@ -131,12 +174,6 @@
           - mono-devel
           - msbuild
         install_recommends: false
-
-    - name: add Nodesource key
-      apt_key:
-        id: 6F71F525282841EEDAF851B42F59B5F99B1BE0B4
-        url: "https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key"
-        keyring: /etc/apt/trusted.gpg.d/nodesource.gpg
 
     - name: add Nodesource repository
       apt_repository:
@@ -319,12 +356,6 @@
         name: amazon-ecr-credential-helper
         install_recommends: false
 
-    - name: add Docker key
-      apt_key:
-        id: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88
-        url: "https://download.docker.com/linux/ubuntu/gpg"
-        keyring: /etc/apt/trusted.gpg.d/docker.gpg
-
     - name: add Docker repository
       apt_repository:
         repo: "deb [signed-by=/etc/apt/trusted.gpg.d/docker.gpg] https://download.docker.com/linux/ubuntu jammy stable"
@@ -462,12 +493,6 @@
         name: openssl
         install_recommends: false
 
-    - name: add HashiCorp key
-      apt_key:
-        id: D55C0D1AC78A8D8126CB631CFC9CA96ACA026560
-        url: "https://apt.releases.hashicorp.com/gpg"
-        keyring: /etc/apt/trusted.gpg.d/hashicorp.gpg
-
     - name: add HashiCorp repository
       apt_repository:
         repo: "deb [signed-by=/etc/apt/trusted.gpg.d/hashicorp.gpg] https://apt.releases.hashicorp.com jammy main"
@@ -565,12 +590,6 @@
     #
     # [1]: https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html
 
-    - name: add Microsoft key
-      apt_key:
-        id: BC528686B50D79E339D3721CEB3E94ADBE1229CF
-        url: "https://packages.microsoft.com/keys/microsoft.asc"
-        keyring: /etc/apt/trusted.gpg.d/microsoft.gpg
-
     - name: add Microsoft repository for Azure CLI
       apt_repository:
         repo: "deb [signed-by=/etc/apt/trusted.gpg.d/microsoft.gpg] https://packages.microsoft.com/repos/azure-cli/ jammy main"
@@ -583,12 +602,6 @@
 
     # Not installing Azure DevOps CLI because it seems that
     # it can be easily enabled through the Azure CLI itself
-
-    - name: add GitHub CLI key
-      apt_key:
-        id: 7F38BBB59D064DBCB3D84D725612B36462313325
-        url: "https://cli.github.com/packages/githubcli-archive-keyring.gpg"
-        keyring: /etc/apt/trusted.gpg.d/github-cli.gpg
 
     - name: add GitHub CLI repository
       apt_repository:
