@@ -18,6 +18,8 @@ on:
         type: choice
         options:
           - all
+          - ubuntu:26.04
+          - ubuntu-amd64:26.04
           - ubuntu:24.04
           - ubuntu-amd64:24.04
           - ubuntu:22.04
@@ -26,6 +28,8 @@ on:
           - fedora:42
           - rocky:9
           - omarchy:latest
+          - ubuntu-runner-arm64:26.04
+          - ubuntu-runner-amd64:26.04
           - ubuntu-runner-arm64:24.04
           - ubuntu-runner-amd64:24.04
           - ubuntu-runner-arm64:22.04
@@ -59,6 +63,32 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - name: Ubuntu (26.04 arm64)
+            image_id: ubuntu-26-04-arm64
+            dispatch_image: ubuntu:26.04
+            vm_name: ubuntu
+            vm_release: "26.04"
+            vm_arch: arm64
+            runner_arch: ARM64
+            url: https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-arm64.img
+            user_data_fixture: cloud-init/user-data.distro-with-admin-group
+            customization_path: ""
+            customization_image: ""
+            vm_base_name: ""
+            latest: false
+          - name: Ubuntu (26.04 amd64)
+            image_id: ubuntu-26-04-amd64
+            dispatch_image: ubuntu-amd64:26.04
+            vm_name: ubuntu
+            vm_release: "26.04"
+            vm_arch: amd64
+            runner_arch: X64
+            url: https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img
+            user_data_fixture: cloud-init/user-data.distro-with-admin-group
+            customization_path: ""
+            customization_image: ubuntu-amd64
+            vm_base_name: ""
+            latest: false
           - name: Ubuntu (24.04 arm64)
             image_id: ubuntu-24-04-arm64
             dispatch_image: ubuntu:24.04
@@ -189,6 +219,32 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - name: Linux Runner (26.04 arm64)
+            image_id: ubuntu-runner-26-04-arm64
+            dispatch_image: ubuntu-runner-arm64:26.04
+            vm_name: ubuntu
+            vm_release: "26.04"
+            vm_arch: arm64
+            runner_arch: ARM64
+            url: https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-arm64.img
+            user_data_fixture: cloud-init/user-data.distro-with-admin-group
+            customization_path: customizations/linux-runner
+            customization_image: ubuntu-runner-arm64
+            vm_base_name: ""
+            latest: false
+          - name: Linux Runner (26.04 amd64)
+            image_id: ubuntu-runner-26-04-amd64
+            dispatch_image: ubuntu-runner-amd64:26.04
+            vm_name: ubuntu
+            vm_release: "26.04"
+            vm_arch: amd64
+            runner_arch: X64
+            url: https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img
+            user_data_fixture: cloud-init/user-data.distro-with-admin-group
+            customization_path: customizations/linux-runner
+            customization_image: ubuntu-runner-amd64
+            vm_base_name: ""
+            latest: false
           - name: Linux Runner (24.04 arm64)
             image_id: ubuntu-runner-24-04-arm64
             dispatch_image: ubuntu-runner-arm64:24.04

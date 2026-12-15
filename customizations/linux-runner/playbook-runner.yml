@@ -42,6 +42,13 @@
       register: ubuntu_2404_toolset_raw
       when: ansible_distribution == 'Ubuntu' and ansible_distribution_version == '24.04'
 
+    - name: retrieve Ubuntu 26.04 toolset
+      uri:
+        url: https://raw.githubusercontent.com/actions/runner-images/refs/heads/main/images/ubuntu/toolsets/toolset-2604.json
+        return_content: yes
+      register: ubuntu_2604_toolset_raw
+      when: ansible_distribution == 'Ubuntu' and ansible_distribution_version == '26.04'
+
     - name: parse Ubuntu 22.04 toolset contents as JSON
       set_fact:
         ubuntu_toolset: "{{ ubuntu_2204_toolset_raw.content | from_json }}"
@@ -51,6 +58,11 @@
       set_fact:
         ubuntu_toolset: "{{ ubuntu_2404_toolset_raw.content | from_json }}"
       when: ansible_distribution == 'Ubuntu' and ansible_distribution_version == '24.04'
+
+    - name: parse Ubuntu 26.04 toolset contents as JSON
+      set_fact:
+        ubuntu_toolset: "{{ ubuntu_2604_toolset_raw.content | from_json }}"
+      when: ansible_distribution == 'Ubuntu' and ansible_distribution_version == '26.04'
 
     # Language and Runtime[1]
     #
